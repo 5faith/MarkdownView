@@ -3,6 +3,7 @@ import { computed, ref, watchEffect } from 'vue'
 import DEFAULT_CONTENT from '../assets/TEMPLATE.md?raw'
 import type { AppFont, AppTheme, CaretPosition, FileIcon, MarkdownFile } from '../types'
 import { loadPreferences, savePreferences } from '../utils/preferences'
+import { diskPathEquals, normalizeDiskPath } from '../utils/localImage'
 import { showConfirm } from '../composables/showConfirm'
 
 let fileCounter = 0
@@ -266,7 +267,8 @@ export const useMarkdownStore = defineStore('markdown', () => {
 
   function revealInFileTree(path: string) {
     if (!path) return
-    revealRequest.value = { path: path.replace(/\\/g, '/'), seq: (revealRequest.value?.seq ?? 0) + 1 }
+    // 与目录树节点路径同一套规范化：链接里的 ./、../ 与分隔符差异不能影响匹配
+    revealRequest.value = { path: normalizeDiskPath(path), seq: (revealRequest.value?.seq ?? 0) + 1 }
   }
 
   watchEffect(async () => {
@@ -311,8 +313,9 @@ export const useMarkdownStore = defineStore('markdown', () => {
   }
 
   function setCurrentFile(file: MarkdownFile) {
+    // 同一文件可能从目录树（/）、链接（./、..、\）等不同写法打开，按规范化路径去重
     const existing = tabs.value.find(
-      (t) => t.path === file.path && t.path !== '',
+      (t) => t.path !== '' && diskPathEquals(t.path, file.path),
     )
 
     if (existing) {

@@ -1,5 +1,5 @@
 <template>
-  <div class="cm-editor-wrapper">
+  <div ref="wrapperEl" class="cm-editor-wrapper">
     <Codemirror
       :model-value="modelValue"
       :extensions="extensions"
@@ -12,7 +12,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Codemirror } from 'vue-codemirror'
 import { basicSetup } from 'codemirror'
 import { javascript } from '@codemirror/lang-javascript'
@@ -25,6 +25,7 @@ import { xml } from '@codemirror/lang-xml'
 import { markdown } from '@codemirror/lang-markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { useMarkdownStore } from '../stores/useMarkdownStore'
+import { getEditorScroll, saveEditorScroll } from '../shared/scrollMemory'
 import { getLanguageFromExtension } from '../utils/fileType'
 
 const props = defineProps<{
@@ -37,6 +38,28 @@ defineEmits<{
 }>()
 
 const store = useMarkdownStore()
+/** 组件随 activeId 重建，按「标签 + 编辑模式」存取滚动位置 */
+const scrollKey = `${store.activeId}:code`
+const wrapperEl = ref<HTMLElement | null>(null)
+
+/** CM6 的滚动容器（组件内部生成，只能按类名取） */
+function scroller(): HTMLElement | null {
+  return wrapperEl.value?.querySelector<HTMLElement>('.cm-scroller') ?? null
+}
+
+onMounted(() => {
+  // 等 CM6 完成首次布局后再恢复滚动
+  requestAnimationFrame(() => {
+    const el = scroller()
+    const top = getEditorScroll(scrollKey)
+    if (el && top > 0) el.scrollTop = top
+  })
+})
+
+onBeforeUnmount(() => {
+  const el = scroller()
+  if (el) saveEditorScroll(scrollKey, el.scrollTop)
+})
 
 const languageExtension = computed(() => {
   const lang = getLanguageFromExtension(props.fileName)

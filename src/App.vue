@@ -10,7 +10,7 @@
 
       <main class="app__main">
         <template v-if="store.activeId">
-          <FileTabs v-if="!store.readingMode" />
+          <FileTabs />
 
           <div class="app__editwrap">
             <OutlinePane
@@ -45,10 +45,6 @@
         </div>
       </main>
     </div>
-
-    <button v-if="store.readingMode" class="app__reading-exit" @click="store.readingMode = false">
-      ✕ 退出阅读 (Esc)
-    </button>
 
     <div v-if="store.loading" class="app__loading">
       <div class="app__loading-spinner"></div>
@@ -246,29 +242,6 @@ onBeforeUnmount(() => {
     font-size: 0.786rem;
     opacity: 0.4;
     margin-top: -0.286rem;
-  }
-
-  &__reading-exit {
-    position: fixed;
-    top: 1rem;
-    right: 1.143rem;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 0.429rem;
-    border: 1px solid var(--border-color);
-    background: var(--bg-primary);
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 0.857rem;
-    padding: 0.429rem 0.857rem;
-    border-radius: 7.071rem;
-    cursor: pointer;
-    box-shadow: 0 0.286rem 1.143rem rgba(0, 0, 0, 0.12);
-
-    &:hover {
-      color: var(--text-primary);
-    }
   }
 
   &__drag-overlay {

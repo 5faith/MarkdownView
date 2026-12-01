@@ -30,6 +30,52 @@ export function dirname(p: string): string {
   return idx === -1 ? '' : p.slice(0, idx)
 }
 
+/**
+ * 规范化磁盘路径：分隔符统一为 `/`，折叠 `.`、`..` 与重复分隔符。
+ * 纯字符串展开、不访问文件系统；目录树节点与链接解析出的路径都走这里，
+ * 避免 `./a.md`、`sub/../a.md` 这类写法让「定位当前文件」匹配不上。
+ */
+export function normalizeDiskPath(p: string): string {
+  const unified = (p ?? '').trim().replace(/\\/g, '/')
+  if (!unified) return ''
+  const drive = unified.match(/^[a-zA-Z]:/)?.[0] ?? ''
+  const rest = drive ? unified.slice(drive.length) : unified
+  const absolute = !!drive || rest.startsWith('/')
+  const parts: string[] = []
+  for (const part of rest.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (parts.length > 0 && parts[parts.length - 1] !== '..') parts.pop()
+      else if (!absolute) parts.push(part)
+      continue
+    }
+    parts.push(part)
+  }
+  const joined = parts.join('/')
+  if (drive) return `${drive}/${joined}`
+  return absolute ? `/${joined}` : joined
+}
+
+/** 两个磁盘路径是否指向同一位置（Windows 盘符路径按不区分大小写比较） */
+export function diskPathEquals(a: string, b: string): boolean {
+  const na = normalizeDiskPath(a)
+  const nb = normalizeDiskPath(b)
+  if (!na || !nb) return na === nb
+  if (na === nb) return true
+  const win = /^[a-zA-Z]:/.test(na) && /^[a-zA-Z]:/.test(nb)
+  return win && na.toLowerCase() === nb.toLowerCase()
+}
+
+/** path 是否等于 dir 或位于 dir 之内（Windows 盘符路径不区分大小写） */
+export function diskPathStartsWith(path: string, dir: string): boolean {
+  const p = normalizeDiskPath(path)
+  const d = normalizeDiskPath(dir)
+  if (!p || !d) return false
+  const win = /^[a-zA-Z]:/.test(p) && /^[a-zA-Z]:/.test(d)
+  const [target, base] = win ? [p.toLowerCase(), d.toLowerCase()] : [p, d]
+  return target === base || target.startsWith(base.endsWith('/') ? base : `${base}/`)
+}
+
 export function basename(p: string): string {
   const idx = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
   return idx === -1 ? p : p.slice(idx + 1)

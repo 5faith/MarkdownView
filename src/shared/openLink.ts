@@ -1,6 +1,6 @@
 import { useMarkdownStore } from '../stores/useMarkdownStore'
 import { openExternal } from './openExternal'
-import { dirname, isDiskAbsolutePath, isWebUrl, joinPath } from '../utils/localImage'
+import { dirname, isDiskAbsolutePath, isWebUrl, joinPath, normalizeDiskPath } from '../utils/localImage'
 
 /**
  * Ctrl+点击正文链接：http(s)/mailto/tel 交给系统浏览器；
@@ -35,11 +35,13 @@ export async function openMarkdownLink(href: string, mdPath: string | null): Pro
   try {
     const { readTextFile } = await import('@tauri-apps/plugin-fs')
     const content = await readTextFile(path)
+    // 标签里存规范化路径：后续「定位当前文件」与目录树节点才能直接对上
+    const tabPath = normalizeDiskPath(path)
     useMarkdownStore().setCurrentFile({
       id: '',
-      path,
+      path: tabPath,
       content,
-      name: path.split(/[/\\]/).pop() ?? 'Untitled',
+      name: tabPath.split('/').pop() ?? 'Untitled',
       saved: true,
     })
   } catch {

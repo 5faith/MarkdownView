@@ -176,6 +176,7 @@ import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { readDir, writeTextFile, mkdir, remove, rename } from '@tauri-apps/plugin-fs'
 import { useMarkdownStore } from '../stores/useMarkdownStore'
 import { showConfirm } from '../composables/showConfirm'
+import { diskPathStartsWith, normalizeDiskPath } from '../utils/localImage'
 import type { FileTreeNode as FileTreeNodeType, MarkdownFile } from '../types'
 import FileTreeNode from './FileTreeNode.vue'
 import FileTreeContextMenu from './FileTreeContextMenu.vue'
@@ -220,15 +221,11 @@ const menuNode = ref<FileTreeNodeType | null>(null)
  */
 const expandAllDirs = ref<Set<string>>(new Set())
 
-/** 路径分隔符统一成 `/`：Rust 命令返回 `\`，树里自己拼的是 `/` */
-const normPath = (path: string) => path.replace(/\\/g, '/')
+/** 路径规范化：统一分隔符并折叠 `./`、`../`，树节点与外部传入路径共用同一套 */
+const normPath = (path: string) => normalizeDiskPath(path)
 
 /** 树里只有工作区内的文件，工作区外的标签没法定位 */
-const canReveal = computed(() => {
-  const file = normPath(store.activeFile?.path ?? '')
-  const ws = normPath(store.workspacePath)
-  return !!file && !!ws && file.startsWith(`${ws}/`)
-})
+const canReveal = computed(() => diskPathStartsWith(store.activeFile?.path ?? '', store.workspacePath))
 
 function revealActiveFile() {
   if (!canReveal.value) return

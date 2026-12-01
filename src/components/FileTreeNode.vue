@@ -80,6 +80,7 @@
 import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { readDir, rename } from '@tauri-apps/plugin-fs'
 import { useMarkdownStore } from '../stores/useMarkdownStore'
+import { diskPathEquals, diskPathStartsWith, normalizeDiskPath } from '../utils/localImage'
 import type { FileTreeNode as FileTreeNodeType } from '../types'
 import FileIcon from './FileIcon.vue'
 
@@ -121,8 +122,8 @@ const rowRef = ref<HTMLElement | null>(null)
 const revealed = ref(false)
 let revealTimer: ReturnType<typeof setTimeout> | null = null
 
-/** 路径分隔符统一成 `/`：Rust 命令返回的是 `\`，树里自己拼的是 `/` */
-const norm = (path: string) => path.replace(/\\/g, '/')
+/** 路径规范化：统一分隔符并折叠 `./`、`../`，与校验请求路径同一套规则 */
+const norm = (path: string) => normalizeDiskPath(path)
 
 onBeforeUnmount(() => {
   if (revealTimer) clearTimeout(revealTimer)
@@ -254,10 +255,9 @@ watch(
   () => props.reveal,
   async (req) => {
     if (!req) return
-    const me = norm(props.node.path)
-    if (me === req.path) {
+    if (diskPathEquals(props.node.path, req.path)) {
       highlight()
-    } else if (props.node.type === 'directory' && req.path.startsWith(`${me}/`)) {
+    } else if (props.node.type === 'directory' && diskPathStartsWith(req.path, props.node.path)) {
       await ensureExpanded()
     }
   },

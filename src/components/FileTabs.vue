@@ -10,6 +10,7 @@
           'file-tabs__item--dragging': tab.id === dragId,
         }"
         :data-tab-id="tab.id"
+        :title="tabTitle(tab)"
         @click="onClick(tab.id)"
         @contextmenu.prevent="onContextMenu($event, tab.id)"
         @pointerdown="onPointerDown($event, tab.id)"
@@ -31,6 +32,15 @@
         </button>
       </div>
     </div>
+
+    <!-- 阅读模式退出：放在标签栏内，避免浮层盖住标签图标 -->
+    <button
+      v-if="store.readingMode"
+      class="file-tabs__reading-exit"
+      @click="store.readingMode = false"
+    >
+      ✕ 退出阅读 (Esc)
+    </button>
 
     <!-- 拖拽中的跟随标签：pointer-events:none，否则 elementFromPoint 会一直命中它 -->
     <div
@@ -67,10 +77,17 @@ import { computed, ref } from 'vue'
 import { useMarkdownStore } from '../stores/useMarkdownStore'
 import { closeTabWithConfirm } from '../composables/closeTabWithConfirm'
 import { showConfirm } from '../composables/showConfirm'
+import { dirname } from '../utils/localImage'
 import FileIcon from './FileIcon.vue'
 import TabContextMenu from './TabContextMenu.vue'
+import type { MarkdownFile } from '../types'
 
 const store = useMarkdownStore()
+
+/** 悬停提示：显示标签所在目录（未保存的新文件没有路径） */
+function tabTitle(tab: MarkdownFile): string {
+  return tab.path ? dirname(tab.path) : ''
+}
 
 const menuVisible = ref(false)
 const menuX = ref(0)
@@ -264,17 +281,19 @@ async function handleMenuCloseAll() {
   height: 2.286rem;
   background: var(--bg-primary);
   border-bottom: 1px solid var(--border-color);
-  overflow-x: auto;
-  overflow-y: hidden;
   flex-shrink: 0;
-
-  &::-webkit-scrollbar {
-    height: 0;
-  }
 
   &__list {
     display: flex;
+    flex: 1;
+    min-width: 0;
     height: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    &::-webkit-scrollbar {
+      height: 0;
+    }
   }
 
   &__item {
@@ -342,6 +361,30 @@ async function handleMenuCloseAll() {
     max-width: 8.571rem;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* 阅读模式退出按钮：固定在标签栏右端，不覆盖标签 */
+  &__reading-exit {
+    display: flex;
+    align-items: center;
+    height: 1.714rem;
+    margin-right: 0.571rem;
+    padding: 0 0.714rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 7.071rem;
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.786rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
   }
 
   &__close {

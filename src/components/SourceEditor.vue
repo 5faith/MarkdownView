@@ -17,9 +17,12 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMarkdownStore } from '../stores/useMarkdownStore'
 import { sourceEditorApi } from '../shared/editor'
+import { getEditorScroll, saveEditorScroll } from '../shared/scrollMemory'
 
 const store = useMarkdownStore()
 const taEl = ref<HTMLTextAreaElement | null>(null)
+/** 组件随 activeId 重建，按「标签 + 编辑模式」存取滚动位置 */
+const scrollKey = `${store.activeId}:source`
 let lastSynced = store.content
 
 function updateCaret() {
@@ -65,6 +68,8 @@ watch(() => store.activeId, () => {
 onMounted(() => {
   const ta = taEl.value
   if (!ta) return
+  // 恢复该标签上次的滚动位置（切标签会重建组件）
+  ta.scrollTop = getEditorScroll(scrollKey)
   sourceEditorApi.value = {
     getSelection: () => ({ start: ta.selectionStart, end: ta.selectionEnd }),
     replaceRange: (start, end, text, selStart, selEnd) => {
@@ -93,6 +98,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (taEl.value) saveEditorScroll(scrollKey, taEl.value.scrollTop)
   if (sourceEditorApi.value) sourceEditorApi.value = null
 })
 </script>
